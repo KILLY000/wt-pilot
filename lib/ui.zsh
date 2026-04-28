@@ -139,8 +139,12 @@ _wt_cmd_select() {
     local prev_total=-1
     local -a names
 
-    # Restore terminal on Ctrl+C
-    trap '_wt_restore_terminal; clear; trap - INT; return 130' INT
+    # Enter alternate screen buffer (vim / less / htop style).
+    # On exit we tput rmcup to restore the prior shell screen + history intact.
+    tput smcup 2>/dev/null
+
+    # Restore terminal + leave alt screen on Ctrl+C
+    trap '_wt_restore_terminal; tput rmcup 2>/dev/null; trap - INT; return 130' INT
 
     stty -echo
     tput civis
@@ -201,7 +205,8 @@ _wt_cmd_select() {
         case "$action" in
             quit)
                 trap - INT
-                clear
+                _wt_restore_terminal
+                tput rmcup 2>/dev/null
                 return 0
                 ;;
             checkout)
