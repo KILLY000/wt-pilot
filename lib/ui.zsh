@@ -63,32 +63,35 @@ _wt_pause_return() {
 _wt_cmd_select() {
     _wt_load_config || return 1
 
-    local selected=1
-    local action=""
+    # Declare all locals once at function entry (zsh re-declaring an already-set
+    # local inside the loop will echo "var=value" — that's the source of the
+    # "i=3 / line=... / key=..." spam you saw if this is split into the loop.)
+    local selected=1 action="" total=0 n="" i=0 line="" key="" confirm="" target_name="" task_name=""
+    local proj_name="" r_status=""
+    local -a names
 
     while true; do
         clear
 
-        local -a names
-        local n
+        # Reset names array each iteration (zsh `local -a` does NOT clear if already set)
+        names=()
         while IFS= read -r n; do
             names+=("$n")
         done < <(_wt_list_names)
-        local total=${#names[@]}
+        total=${#names[@]}
         ((selected > total)) && selected=$total
         ((total > 0 && selected < 1)) && selected=1
 
-        local proj_name="${_WT_PROJECT_DIR:t}"
-        local r_status="$(_wt_format_r_line)"
+        proj_name="${_WT_PROJECT_DIR:t}"
+        r_status="$(_wt_format_r_line)"
 
         printf '\e[1m%s\e[0m · worktrees\n' "$proj_name"
-        echo "(↑/↓ select  ↵ checkout  c create  m main  r remove  t task  q quit)"
+        echo "(↑/↓ select  ↵ checkout  c create  m main  r remove  t task  s status  q quit)"
         echo
 
         if [[ $total -eq 0 ]]; then
             echo "  (no worktrees yet — press 'c' to create one, 'm' to ensure R on main, 'q' to quit)"
         else
-            local i line
             for i in $(seq 1 $total); do
                 line="$(_wt_format_w_line "${names[$i]}")"
                 if [[ $i -eq $selected ]]; then
@@ -106,7 +109,6 @@ _wt_cmd_select() {
         tput civis
         trap '_wt_restore_terminal; clear; return 130' INT
 
-        local key
         read -rsk1 key
         case "$key" in
             $'\x1b')
@@ -155,9 +157,8 @@ _wt_cmd_select() {
             remove)
                 if [[ $total -gt 0 ]]; then
                     clear
-                    local target_name="${names[$selected]}"
+                    target_name="${names[$selected]}"
                     echo "Remove worktree '$target_name'? (y/N)"
-                    local confirm
                     read -rk1 confirm
                     echo
                     if [[ "$confirm" == "y" || "$confirm" == "Y" ]]; then
@@ -172,7 +173,7 @@ _wt_cmd_select() {
                 clear
                 _wt_cmd_run
                 echo
-                local task_name=""
+                task_name=""
                 read "task_name?Task to run (empty to cancel): "
                 if [[ -n "$task_name" ]]; then
                     _wt_cmd_run "$task_name"
