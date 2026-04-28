@@ -93,11 +93,22 @@ _wt_pause_return() {
     _wt_drain_input
 }
 
-# Render header (printed once per entry/full-render)
+# Render header (printed once per entry/full-render).
+# task_names is in caller's scope (_wt_cmd_select); zsh dynamic scoping gives access here.
 _wt_render_header() {
     local proj_name="${_WT_PROJECT_DIR:t}"
     printf '\e[1m%s\e[0m · worktrees\n' "$proj_name"
-    echo "(↑/↓  ↵ checkout  c create  m main  r remove  t task  s status  q quit)"
+    echo "(↑/↓  ↵ checkout  c create  m main  r remove  s status  q quit)"
+    if [[ ${#task_names[@]} -gt 0 ]]; then
+        local -a task_hints
+        local i=1 tn
+        for tn in "${task_names[@]}"; do
+            task_hints+=("$i $tn")
+            ((i++))
+            ((i > 9)) && break
+        done
+        echo "(tasks: ${(j:  :)task_hints})"
+    fi
     echo
 }
 
@@ -134,10 +145,17 @@ _wt_cmd_select() {
     _wt_load_config || return 1
 
     # All locals declared once; zsh re-`local` of a set var would echo "var=value".
-    local selected=1 action="" total=0 n="" key="" confirm="" target_name="" task_name=""
+    local selected=1 action="" total=0 n="" key="" confirm="" target_name="" idx=0 tname=""
     local need_header=1
     local prev_total=-1
-    local -a names
+    local -a names task_names
+
+    # Read tasks from .wt.json once; bound to number keys 1-9 in the TUI.
+    local _t
+    while IFS= read -r _t; do
+        task_names+=("$_t")
+    done < <(_wt_list_tasks)
+    unset _t
 
     # Enter alternate screen buffer (vim / less / htop style).
     # On exit we tput rmcup to restore the prior shell screen + history intact.
@@ -193,9 +211,16 @@ _wt_cmd_select() {
             "c"|"C") action="create" ;;
             "m"|"M") action="main" ;;
             "r"|"R") action="remove" ;;
-            "t"|"T") action="task" ;;
             "s"|"S") action="status" ;;
             "q"|"Q") action="quit" ;;
+            [1-9])
+                idx="$key"
+                if (( idx <= ${#task_names[@]} )); then
+                    action="task_$key"
+                else
+                    continue
+                fi
+                ;;
             *) continue ;;
         esac
 
@@ -241,15 +266,11 @@ _wt_cmd_select() {
                     _wt_pause_return
                 fi
                 ;;
-            task)
+            task_*)
+                idx="${action#task_}"
+                tname="${task_names[$idx]}"
                 clear
-                _wt_cmd_run
-                echo
-                task_name=""
-                read "task_name?Task to run (empty to cancel): "
-                if [[ -n "$task_name" ]]; then
-                    _wt_cmd_run "$task_name"
-                fi
+                _wt_cmd_run "$tname"
                 _wt_pause_return
                 ;;
             status)
