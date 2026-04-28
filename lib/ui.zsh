@@ -30,55 +30,40 @@ _wt_repo_alias() {
     echo "${last:0:4}"
 }
 
-# Format one W summary line. Compact:
-#   <name>                       be fe pd                    (when branches all == name)
-#   <name>                       be fe pd @ branch           (when branches all same)
-#   <name>                       be:dev/x, fe:dev/y          (mixed branches)
-# A trailing '*' on an alias means dirty.
-_wt_format_w_line() {
+# Render one W block (multi-line: name + per-repo lines).
+#   highlighted=1 means the name line gets reverse-video selection.
+# Each line is \e[2K-cleared first, so the redraw cleanly overwrites prior content.
+_wt_format_w_block() {
     local name="$1"
+    local highlighted="$2"
     local target="$_WT_WT_DIR/$name"
     setopt local_options nullglob
-    local -a aliases branches
-    local sub repo br dirty alias_str flag
+    local sub repo br sha dirty alias_str flag
+
+    # Header: worktree name
+    if [[ "$highlighted" == "1" ]]; then
+        printf '\e[2K\e[7m > %s \e[0m\n' "$name"
+    else
+        printf '\e[2K   %s\n' "$name"
+    fi
+
+    # Detect empty worktree dir
+    local has_repo=0
     for sub in "$target"/*/; do
         [[ -e "$sub/.git" ]] || continue
+        has_repo=1
         repo="$(basename "$sub")"
         br="$(git -C "$sub" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+        sha="$(git -C "$sub" rev-parse --short HEAD 2>/dev/null || echo '?')"
         dirty="$(git -C "$sub" status -s 2>/dev/null | wc -l | tr -d ' ')"
         alias_str="$(_wt_repo_alias "$repo")"
         flag=""
-        [[ "$dirty" -gt 0 ]] && flag="*"
-        aliases+=("$alias_str$flag")
-        branches+=("$br")
+        [[ "$dirty" -gt 0 ]] && flag=" *"
+        printf '\e[2K       \e[2;37m%-4s\e[0m %s \e[2;37m@ %s\e[0m%s\n' "$alias_str" "$br" "$sha" "$flag"
     done
 
-    if [[ ${#aliases[@]} -eq 0 ]]; then
-        printf '%-32s (empty)' "$name"
-        return
-    fi
-
-    local first_br="${branches[1]}"
-    local all_same=1
-    local b
-    for b in "${branches[@]}"; do
-        [[ "$b" != "$first_br" ]] && { all_same=0; break; }
-    done
-
-    local repos_summary="${(j: :)aliases}"
-
-    if [[ $all_same -eq 1 && "$first_br" == "$name" ]]; then
-        printf '%-32s %s' "$name" "$repos_summary"
-    elif [[ $all_same -eq 1 ]]; then
-        printf '%-32s %s @ %s' "$name" "$repos_summary" "$first_br"
-    else
-        local -a multi_parts
-        local idx=1
-        for b in "${branches[@]}"; do
-            multi_parts+=("${aliases[$idx]}:${branches[$idx]}")
-            ((idx++))
-        done
-        printf '%-32s %s' "$name" "${(j:, :)multi_parts}"
+    if [[ $has_repo -eq 0 ]]; then
+        printf '\e[2K       \e[2;37m(empty)\e[0m\n'
     fi
 }
 
@@ -125,17 +110,16 @@ _wt_render_body() {
     local selected="$2"
     shift 2
     local -a names_local=("$@")
-    local i line r_status
+    local i r_status
 
     if [[ $total -eq 0 ]]; then
         printf '\e[2K  (no worktrees — c create / m main / q quit)\n'
     else
         for i in $(seq 1 $total); do
-            line="$(_wt_format_w_line "${names_local[$i]}")"
             if [[ $i -eq $selected ]]; then
-                printf '\e[2K  \e[7m %s \e[0m\n' "$line"
+                _wt_format_w_block "${names_local[$i]}" 1
             else
-                printf '\e[2K   %s\n' "$line"
+                _wt_format_w_block "${names_local[$i]}" 0
             fi
         done
     fi
