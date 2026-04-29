@@ -194,7 +194,7 @@ _wt_cmd_select() {
         fi
 
         if [[ $need_header -eq 1 ]]; then
-            clear
+            tput clear
             _wt_render_header
             tput sc
             need_header=0
@@ -246,24 +246,24 @@ _wt_cmd_select() {
                 ;;
             checkout)
                 if [[ $total -gt 0 ]]; then
-                    clear
+                    tput clear
                     _wt_cmd_checkout "${names[$selected]}"
                     _wt_pause_return
                 fi
                 ;;
             create)
-                clear
+                tput clear
                 _wt_cmd_create
                 _wt_pause_return
                 ;;
             main)
-                clear
+                tput clear
                 _wt_cmd_main
                 _wt_pause_return
                 ;;
             remove)
                 if [[ $total -gt 0 ]]; then
-                    clear
+                    tput clear
                     target_name="${names[$selected]}"
                     echo "Remove worktree '$target_name'? (y/N)"
                     read -rk1 confirm
@@ -279,12 +279,12 @@ _wt_cmd_select() {
             task_*)
                 idx="${action#task_}"
                 tname="${task_names[$idx]}"
-                clear
+                tput clear
                 _wt_cmd_run "$tname"
                 _wt_pause_return
                 ;;
             status)
-                clear
+                tput clear
                 _wt_cmd_status
                 _wt_pause_return
                 ;;
