@@ -5,17 +5,15 @@
 
 _wt_restore_terminal() {
     tput cnorm 2>/dev/null
-    stty echo 2>/dev/null
 }
 
 _wt_drain_input() {
     read -rsk -t 0.01 2>/dev/null || true
 }
 
-# Resolve a repo's display alias.
-# Order:
-#   1. .repo_aliases.<repo> in .wt.json (user-defined)
-#   2. last "-" segment, truncated to 4 chars
+# Resolve a repo's display name. Defaults to the full repo name; users
+# can override per-repo via .repo_aliases.<repo> in .wt.json if they
+# want a shorter label.
 _wt_repo_alias() {
     local repo="$1"
     local alias=""
@@ -24,10 +22,9 @@ _wt_repo_alias() {
     fi
     if [[ -n "$alias" ]]; then
         echo "$alias"
-        return
+    else
+        echo "$repo"
     fi
-    local last="${repo##*-}"
-    echo "${last:0:4}"
 }
 
 # Render one W block (multi-line: name + per-repo lines).
@@ -47,11 +44,11 @@ _wt_format_w_block() {
         printf '\e[2K   %s\n' "$name"
     fi
 
-    # Detect empty worktree dir
-    local has_repo=0
+    # First pass: collect all rows + compute max alias width for alignment
+    local -a row_alias row_br row_sha row_flag
+    local max_w=0
     for sub in "$target"/*/; do
         [[ -e "$sub/.git" ]] || continue
-        has_repo=1
         repo="$(basename "$sub")"
         br="$(git -C "$sub" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
         sha="$(git -C "$sub" rev-parse --short HEAD 2>/dev/null || echo '?')"
@@ -59,7 +56,18 @@ _wt_format_w_block() {
         alias_str="$(_wt_repo_alias "$repo")"
         flag=""
         [[ "$dirty" -gt 0 ]] && flag=" *"
-        printf '\e[2K       \e[2;37m%-4s\e[0m %s \e[2;37m@ %s\e[0m%s\n' "$alias_str" "$br" "$sha" "$flag"
+        row_alias+=("$alias_str")
+        row_br+=("$br")
+        row_sha+=("$sha")
+        row_flag+=("$flag")
+        (( ${#alias_str} > max_w )) && max_w=${#alias_str}
+    done
+
+    local has_repo=$(( ${#row_alias[@]} ))
+    local i
+    for (( i=1; i <= has_repo; i++ )); do
+        printf '\e[2K       \e[2;37m%-*s\e[0m %s \e[2;37m@ %s\e[0m%s\n' \
+            "$max_w" "${row_alias[$i]}" "${row_br[$i]}" "${row_sha[$i]}" "${row_flag[$i]}"
     done
 
     if [[ $has_repo -eq 0 ]]; then
@@ -164,7 +172,9 @@ _wt_cmd_select() {
     # Restore terminal + leave alt screen on Ctrl+C
     trap '_wt_restore_terminal; tput rmcup 2>/dev/null; trap - INT; return 130' INT
 
-    stty -echo
+    # Hide cursor only. Don't `stty -echo` — read -rsk1 already handles
+    # silent input, and `stty -echo` triggers macOS Terminal.app's
+    # "password mode" padlock indicator that flickers while held.
     tput civis
 
     while true; do
@@ -281,7 +291,6 @@ _wt_cmd_select() {
         esac
 
         # Re-enter TUI mode and force full re-render
-        stty -echo
         tput civis
         need_header=1
     done
