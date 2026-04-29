@@ -143,8 +143,10 @@ _wt_render_body() {
             else
                 printf '\e[2K   %s\n' "${names[$i]}"
             fi
-            # cached_blocks[$i] already contains \n-terminated lines
-            printf '%s' "${cached_blocks[$i]}"
+            # cached_blocks[$i] internally has N newline-terminated lines, but
+            # $() in _wt_refresh_cache strips the trailing \n. Re-add it here
+            # so the next worktree's name line starts on its own row.
+            printf '%s\n' "${cached_blocks[$i]}"
         done
     fi
     printf '\e[2K\n'
