@@ -298,6 +298,13 @@ _wt_cmd_select() {
                 idx="${action#task_}"
                 tname="${task_names[$idx]}"
                 tput clear
+                # Auto-sync: detach R to the highlighted worktree's latest HEAD
+                # so 'dev' / etc always run against the freshest commit of the
+                # selected W. Skip if no worktrees exist.
+                if [[ $total -gt 0 ]]; then
+                    _wt_cmd_checkout "${names[$selected]}" || { _wt_pause_return; tput civis; need_header=1; need_refresh=1; continue; }
+                    echo
+                fi
                 _wt_cmd_run "$tname"
                 _wt_pause_return
                 ;;
