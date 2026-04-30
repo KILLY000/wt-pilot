@@ -1,4 +1,4 @@
-# wt-switch
+# wt-pilot
 
 Project-aware git worktree TUI for multi-repo projects.
 
@@ -13,29 +13,38 @@ Reads `.wt.json` from cwd (or any ancestor) and provides a `wt` command for mana
 ## Install
 
 ```sh
-# 1. Plugin path is fixed by oh-my-zsh
-ls ~/.oh-my-zsh/custom/plugins/wt-switch
-# 2. Add to plugins in ~/.zshrc
-plugins=(... wt-switch)
-# 3. Reload
+git clone https://github.com/KILLY000/wt-pilot ~/.oh-my-zsh/custom/plugins/wt-pilot
+# Add to plugins in ~/.zshrc:
+#   plugins=(... wt-pilot)
 source ~/.zshrc
-# 4. Requires jq
+# Requires jq:
 brew install jq
 ```
 
 ## Project config (`.wt.json`)
+
+Place at the project root (a directory whose immediate children include each repo listed in `repos`).
 
 ```json
 {
   "worktree_dir": ".worktrees",
   "base_branch":  "main",
   "repos":        ["service-a", "service-b"],
+  "repo_aliases": {
+    "service-a": "a",
+    "service-b": "b"
+  },
   "tasks": {
     "dev":     "./scripts/dev.sh",
-    "install": "cd service-b && bun install"
+    "install": "cd service-b && npm install"
   }
 }
 ```
+
+- `worktree_dir` — relative path under project root where W's are created (default `.worktrees`).
+- `repos` — list of repo directory names (each must be its own git repo and a child of project root).
+- `repo_aliases` — optional short labels used in the TUI block layout.
+- `tasks` — shell commands runnable via `wt run <name>` or TUI digit hotkeys (1-9).
 
 ## Usage
 
@@ -58,6 +67,6 @@ In the TUI:
 - `c` create
 - `m` ensure R on main
 - `r` remove selected
-- `t` run a task
+- `1`-`9` run task by index (auto-checkouts to selected W first)
 - `s` show status
 - `q` quit
