@@ -1,4 +1,4 @@
-# wt-switch
+# wt-pilot
 # Project-aware git worktree TUI plugin.
 # Reads .wt.json from cwd (or ancestors), provides interactive worktree management.
 
@@ -15,7 +15,7 @@ local _wt_module_path=""
 for _wt_module in "${_WT_SWITCH_MODULES[@]}"; do
     _wt_module_path="$WT_SWITCH_PLUGIN_DIR/lib/${_wt_module}.zsh"
     if [[ ! -f "$_wt_module_path" ]]; then
-        echo "error: missing wt-switch module: $_wt_module_path" >&2
+        echo "error: missing wt-pilot module: $_wt_module_path" >&2
         return 1
     fi
     source "$_wt_module_path"
